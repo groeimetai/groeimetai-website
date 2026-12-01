@@ -117,6 +117,9 @@ jobs:
             || echo "no stale secret bindings to clear"
 
       - name: Deploy to Cloud Run
+        # Firebase Admin authenticates as the Cloud Run runtime service account
+        # (ADC). No FIREBASE_CLIENT_EMAIL / FIREBASE_PRIVATE_KEY: --set-env-vars
+        # replaces all env vars, so this deploy also drops them from the service.
         run: |
           gcloud run deploy ${{ env.SERVICE }} \
             --image europe-west1-docker.pkg.dev/${{ env.GCP_PROJECT_ID }}/${{ env.SERVICE }}/${{ env.SERVICE }}:${{ github.sha }} \
@@ -125,8 +128,6 @@ jobs:
             --allow-unauthenticated \
             --set-env-vars NODE_ENV=production \
             --set-env-vars FIREBASE_PROJECT_ID=${{ secrets.FIREBASE_PROJECT_ID }} \
-            --set-env-vars FIREBASE_CLIENT_EMAIL=${{ secrets.FIREBASE_CLIENT_EMAIL }} \
-            --set-env-vars FIREBASE_PRIVATE_KEY="${{ secrets.FIREBASE_PRIVATE_KEY }}" \
             --set-env-vars FIREBASE_DATABASE_URL=${{ secrets.FIREBASE_DATABASE_URL }} \
             --set-env-vars FIREBASE_STORAGE_BUCKET=${{ secrets.FIREBASE_STORAGE_BUCKET }} \
             --set-env-vars SENTRY_DSN=${{ secrets.SENTRY_DSN }} \

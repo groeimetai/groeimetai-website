@@ -57,7 +57,7 @@ src/
 - **Firestore** — database (`firestore.rules`, `firestore.indexes.json`)
 - **Firebase Functions** — serverless functions in `functions/` (aparte deploy)
 - **Firebase Storage** — file uploads (`storage.rules`)
-- **Firebase Admin SDK** — server-side via service account (`FIREBASE_ADMIN_*` env vars)
+- **Firebase Admin SDK** — server-side via de Cloud Run runtime service account (ADC, geen JSON-key). Lokaal optioneel `FIREBASE_CLIENT_EMAIL` + `FIREBASE_PRIVATE_KEY`; op Cloud Run genegeerd (`src/lib/firebase/admin-credentials.ts`)
 
 ## AI / LLM integraties
 

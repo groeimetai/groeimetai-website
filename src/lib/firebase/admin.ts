@@ -1,7 +1,8 @@
-import { initializeApp, getApps, cert, ServiceAccount } from 'firebase-admin/app';
+import { initializeApp, getApps, cert, applicationDefault } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { getStorage } from 'firebase-admin/storage';
+import { getServiceAccountFromEnv } from './admin-credentials';
 
 // Global variables to store initialized services
 let initialized = false;
@@ -20,42 +21,18 @@ function initializeAdmin() {
     return;
   }
 
-  // Check if required environment variables are present
-  if (
-    !process.env.FIREBASE_PROJECT_ID ||
-    !process.env.FIREBASE_CLIENT_EMAIL ||
-    !process.env.FIREBASE_PRIVATE_KEY
-  ) {
-    console.warn('Firebase Admin environment variables not found');
-    return;
-  }
-
   try {
-    // Handle private key - support various formats from different environments
-    let privateKey = process.env.FIREBASE_PRIVATE_KEY || '';
-
-    // Remove surrounding quotes if present (common in Cloud Run/Docker)
-    if ((privateKey.startsWith('"') && privateKey.endsWith('"')) ||
-        (privateKey.startsWith("'") && privateKey.endsWith("'"))) {
-      privateKey = privateKey.slice(1, -1);
-    }
-
-    // Replace literal \n strings with actual newlines
-    // This handles: \\n, \n as string literals
-    privateKey = privateKey.replace(/\\n/g, '\n');
-
-    // Log for debugging (first 50 chars only)
-    console.log('Firebase Admin: Private key starts with:', privateKey.substring(0, 50));
-
-    const serviceAccount: ServiceAccount = {
-      projectId: process.env.FIREBASE_PROJECT_ID,
-      clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
-      privateKey: privateKey,
-    };
-
     if (!getApps().length) {
+      // Cloud Run: the runtime service account via ADC. A JSON key from env is
+      // only a local-dev fallback (see admin-credentials.ts).
+      const serviceAccount = getServiceAccountFromEnv();
+      console.log(
+        `Firebase Admin: using ${serviceAccount ? 'service-account key from env (local dev)' : 'application default credentials'}`
+      );
+
       initializeApp({
-        credential: cert(serviceAccount),
+        credential: serviceAccount ? cert(serviceAccount) : applicationDefault(),
+        projectId: process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
         databaseURL: process.env.FIREBASE_DATABASE_URL,
         storageBucket: process.env.FIREBASE_STORAGE_BUCKET,
       });
@@ -134,7 +111,9 @@ export const verifyIdToken = async (idToken: string) => {
   }
 };
 
-// Helper function to create custom token
+// Helper function to create custom token.
+// Under ADC this signs via the IAM signBlob API: the runtime service account then
+// needs roles/iam.serviceAccountTokenCreator on itself. Currently unused.
 export const createCustomToken = async (uid: string, additionalClaims?: Record<string, any>) => {
   initializeAdmin();
   if (!auth) {
